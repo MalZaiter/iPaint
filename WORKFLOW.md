@@ -1,359 +1,176 @@
-# Hand Recognition & Painting - Project Workflow
+# Hand Gesture Recognition — 1 Week MVP Workflow
 
-## 📋 Project Overview
-**Goal**: Real-time hand gesture recognition and painting using OpenCV and computer vision techniques.
+## Goal
+Real-time webcam app that displays the recognized hand gesture (FIST, OPEN_HAND, POINT, PEACE, OK, etc.) with a confidence indicator and FPS counter. Optional: text-to-speech announces the gesture when it changes.
 
-**Team Structure**: 4 people, each responsible for one subtask from each stage.
-
----
-
-## 👥 Team Assignment Matrix
-
-| Person | Stage 1 | Stage 2 | Stage 3 | Stage 4 |
-|--------|---------|---------|---------|---------|
-| **Person 1** | 1A | 2A | 3A | 4A |
-| **Person 2** | 1B | 2B | 3B | 4B |
-| **Person 3** | 1C | 2C | 3C | 4C |
-| **Person 4** | 1D | 2D | 3D | 4D |
+Painting features are **not** in scope for Week 1 — they come in Week 2+.
 
 ---
 
-## 🏗️ Development Phases
-
-### **Phase 0: Setup & Environment** (Everyone - 1 day)
-- [ ] Clone repository
-- [ ] Install dependencies: OpenCV, NumPy, etc.
-- [ ] Create base project structure
-- [ ] Setup main.py entry point
-- [ ] Test camera access on all systems
-
-**Output**: Working development environment ready for all stages
+## Team
+4 people, parallel work where possible, integration days built in.
 
 ---
 
-## **Phase 1: Preprocessing** (Parallel - 2-3 days)
+## Parallelism Summary (at a glance)
 
-### 1A: Camera & Frame Capture (Person 1)
-```
-Deliverable: capture.py
-- Setup OpenCV webcam
-- Frame reading loop
-- FPS handling & timing
-```
-
-### 1B: Frame Standardization (Person 2)
-```
-Deliverable: standardize.py
-- Resize frames to 640x480
-- Mirror/flip for intuitive view
-- Normalize dimensions
-```
-
-### 1C: Color Processing (Person 3)
-```
-Deliverable: color_convert.py
-- BGR → HSV conversion
-- BGR → Grayscale conversion
-- Compare outputs visually
-```
-
-### 1D: Noise Reduction & ROI (Person 4)
-```
-Deliverable: roi_processing.py
-- Gaussian blur (kernel 5x5 or 7x7)
-- Define ROI region (center crop)
-- Optimize for hand area only
-```
-
-**Integration**: Create `preprocessing.py` that chains all 4 modules
-**Testing**: Verify frames are clean and ready for segmentation
+| Day | Parallel? | Notes |
+|---|---|---|
+| Day 1 | ✅ Fully parallel | Setup on each laptop, then group decision meeting |
+| Day 2–3 | ✅ Fully parallel (4 files) | `capture.py`, `hand_detector.py`, `features.py`, `visualizer.py` — only requires 30-min contract kickoff on Day 2 morning |
+| Day 4 | ❌ Sequential — everyone together | Integration day — by design |
+| Day 5 | ⚠️ Mostly parallel, one chain | P2 fully independent. Chain: features → classifier → smoothing → confidence. Use stubs to unblock |
+| Day 6 | ✅ Fully parallel | Each person picks a polish task |
+| Day 7 | ❌ Sequential — group testing | Bug bash + demo recording |
 
 ---
 
-## **Phase 2: Hand Segmentation** (Parallel - 3-4 days)
+## 7-Day Schedule
 
-### 2A: Skin Color Detection (Person 1)
-```
-Deliverable: skin_detection.py
-- Define HSV thresholds for skin tone
-- Create binary mask from thresholds
-- Handle different lighting conditions
-```
-
-### 2B: Mask Refinement (Person 2)
-```
-Deliverable: mask_refinement.py
-- Threshold tuning/optimization
-- Remove background noise
-- Improve mask quality
-```
-
-### 2C: Morphological Processing (Person 3)
-```
-Deliverable: morphology.py
-- Erosion to remove small noise
-- Dilation to fill holes
-- Opening/Closing for smoothing
-```
-
-### 2D: Robustness Handling (Person 4)
-```
-Deliverable: robustness.py
-- Handle lighting variations
-- Dynamic threshold adjustment
-- Frame-to-frame tracking (optional)
-```
-
-**Integration**: Create `segmentation.py` that chains all 4 modules
-**Testing**: Verify clean hand mask extraction under various conditions
+### Day 1 — Setup + Track Decision (Everyone, half day)
+- Clone repo, install OpenCV + NumPy + MediaPipe + pyttsx3 (for optional TTS)
+- Test webcam access on every laptop
+- **Critical decision meeting (1 hour)** — pick one of two tracks:
+  - **Track A (Classic CV):** HSV skin segmentation + contours + convex hull. Educational but fragile.
+  - **Track B (MediaPipe):** Google's hand-landmark model, classify gestures from landmark geometry. Fast, robust, less "from scratch."
+- **Recommendation for a 1-week deadline: Track B**, with Track A kept as a fallback module. Working demo by Day 3 instead of Day 6.
+- Create skeleton: `main.py`, `config.py`, `requirements.txt`, folder structure.
 
 ---
 
-## **Phase 3: Feature Extraction** (Parallel - 2-3 days)
+### Days 2–3 — Parallel Core Build
 
-### 3A: Contour Detection (Person 1)
-```
-Deliverable: contours.py
-- Find contours from segmented mask
-- Select largest contour (hand)
-- Filter by area threshold
-```
+**✅ All 4 files below can be built fully in parallel** — no one waits on anyone else, as long as the data contracts (function signatures + return shapes) are agreed on Day 2 morning in a 30-minute kickoff. After that, each person can mock the others' outputs and work in isolation.
 
-### 3B: Shape Analysis (Person 2)
-```
-Deliverable: shape_analysis.py
-- Calculate area
-- Calculate perimeter
-- Get bounding box
-- Compute aspect ratio
-```
+| Person | Task | Deliverable | Parallel? |
+|---|---|---|---|
+| **P1 — Capture & Pipeline** | Webcam loop, frame resize, mirror flip, FPS counter, ROI box overlay | `capture.py` + `main.py` skeleton showing webcam feed | ✅ Independent |
+| **P2 — Hand Detection** | Run MediaPipe Hands per frame, extract 21 landmarks, draw skeleton overlay. (Track A fallback: HSV mask + largest contour.) | `hand_detector.py` returning normalized landmarks or `None` | ✅ Independent (uses fake frame for testing) |
+| **P3 — Feature Extraction** | From landmarks compute: finger up/down per finger (compare tip vs PIP joint y-coords), thumb angle, palm orientation, hand bounding box | `features.py` returning a small dict | ✅ Independent (uses fake landmarks for testing) |
+| **P4 — Visualization & Config** | `visualizer.py`: draw landmarks, gesture label, confidence bar, FPS, ROI box. `config.py`: thresholds and constants in one place | Functions like `draw_overlay(frame, gesture, conf, fps)` | ✅ Independent (uses fake gesture string for testing) |
 
-### 3C: Convex Hull (Person 3)
-```
-Deliverable: convex_hull.py
-- Compute convex hull
-- Draw hull on frame
-- Calculate hull area
-```
+**Data contracts to lock on Day 2 morning** (put them in `config.py` or a shared doc):
 
-### 3D: Convexity Defects & Fingers (Person 4)
-```
-Deliverable: defects_fingers.py
-- Detect convexity defects
-- Count fingers
-- Calculate defect angles & depths
-- Compute area ratio (hand vs hull)
+```python
+# capture.py
+get_frame() -> np.ndarray              # BGR image, 640x480
+
+# hand_detector.py
+detect(frame) -> list[Landmark] | None # 21 landmarks or None
+
+# features.py
+extract(landmarks) -> dict
+# Example: {"fingers_up": [0,1,1,0,0], "thumb_angle": 45.0, "ok_distance": 0.03}
+
+# visualizer.py
+draw_overlay(frame, gesture, confidence, fps) -> np.ndarray
 ```
 
-**Integration**: Create `feature_extraction.py` that chains all 4 modules
-**Testing**: Verify accurate feature measurements for different gestures
+**End of Day 3:** Demo shows webcam feed + hand landmarks + finger states printed in console.
 
 ---
 
-## **Phase 4: Classification & UI** (Sequential - 3-4 days)
-
-### 4A: Feature Structuring (Person 1)
-```
-Deliverable: feature_dict.py
-features = {
-    'area': float,
-    'perimeter': float,
-    'defects': int,
-    'fingers': int,
-    'hull_area': float,
-    'aspect_ratio': float,
-    'area_ratio': float
-}
-```
-
-### 4B: Rule-Based Classification (Person 2)
-```
-Deliverable: classifier.py
-Gesture mapping:
-- 0 fingers → FIST
-- 1 finger → POINT
-- 2 fingers → PEACE/SCISSORS
-- 5 fingers → OPEN_HAND
-- Add thresholds & confidence scores
-```
-
-### 4C: Visualization (Person 3)
-```
-Deliverable: visualizer.py
-Draw on frame:
-- Contours (green)
-- Convex hull (blue)
-- Finger points (red circles)
-- Defect points (yellow)
-- Gesture label (white text)
-- FPS counter
-```
-
-### 4D: Smoothing & UX Polish (Person 4)
-```
-Deliverable: smoothing.py
-- Kalman filter for prediction stability
-- Gesture debouncing (2-3 frame confirmation)
-- Avoid flickering
-- Text positioning & colors
-- Drawing mode toggle
-```
-
-**Integration**: Create `classification.py` that chains all 4 modules
-**Testing**: Full end-to-end gesture recognition
+### Day 4 — Integration Day (do not skip)
+- Wire all 4 modules together in `main.py`
+- Fix the inevitable interface mismatches (this is why you need a buffer day)
+- Everyone tests on their own laptop / lighting
+- Decide final gesture vocabulary as a team. Suggested starter set:
+  - `FIST` — 0 fingers up
+  - `POINT` — index only
+  - `PEACE` — index + middle
+  - `THREE` — index + middle + ring
+  - `OPEN_HAND` — 5 fingers
+  - `THUMBS_UP` — thumb only, hand sideways
+  - `OK` — thumb + index tips close together
 
 ---
 
-## **Phase 5: Painting Feature** (Sequential - 2-3 days)
+### Day 5 — Classification (Mostly Parallel, with one chain)
 
-### Integration Tasks:
-- [ ] Define drawing canvas (numpy array or pygame)
-- [ ] Map finger position to brush strokes
-- [ ] Implement brush settings (color, size, opacity)
-- [ ] Add gesture-based controls:
-  - FIST = erase
-  - OPEN_HAND = clear canvas
-  - POINT = draw
-  - PEACE = change color
+| Person | Task | Parallel? |
+|---|---|---|
+| **P1** | Rule-based classifier: map finger-state pattern → gesture name. Start simple: `if pattern == [0,1,1,0,0]: return "PEACE"` | ⚠️ Needs P3's `features.py` shape locked first |
+| **P2** | Geometric edge cases: distinguish OK (distance check) and THUMBS_UP (palm orientation) | ✅ Independent — works on landmark math |
+| **P3** | Temporal smoothing: majority vote over last 5 frames so labels don't flicker | ⚠️ Wraps P1's classifier output — start after P1 has a stub returning a string |
+| **P4** | Confidence score: % of last N frames that agreed with current label; drives the on-screen confidence bar | ⚠️ Reads from P3's smoothing buffer — start after P3 has a stub |
 
-**Deliverable**: `painting.py` with full UI
+**Dependency chain on Day 5:** `P3 features (from Day 3) → P1 classifier → P3 smoothing → P4 confidence`
 
----
+**Mitigation:** P1 ships a stub classifier returning `"UNKNOWN"` by lunchtime so P3 and P4 can start their parts. Real logic gets filled in afterwards.
 
-## 📊 Dependency Graph
-
-```
-Phase 1 (Preprocessing)
-    ↓
-Phase 2 (Segmentation) 
-    ↓
-Phase 3 (Feature Extraction)
-    ↓
-Phase 4 (Classification)
-    ↓
-Phase 5 (Painting)
-```
+**End of Day 5:** All 7 gestures work, label is stable, no flickering.
 
 ---
 
-## 🎯 Daily Standup Template
-
-**Each person reports:**
-1. ✅ What I completed yesterday
-2. 🔄 What I'm working on today
-3. 🚧 Blockers/issues
+### Day 6 — Polish + Stretch Goals
+- Optional text-to-speech: announce gesture only when it changes (use `pyttsx3`, runs offline)
+- Handle "no hand detected" cleanly
+- Add a small instructions panel showing the gesture vocabulary
+- Multi-hand support (MediaPipe gives this for free — left vs right)
+- Test under bad lighting, different backgrounds, multiple users
+- Tune thresholds in `config.py` based on real testing
 
 ---
 
-## 📁 Project Structure (Recommended)
+### Day 7 — Test, Record, Document
+- Bug bash session — everyone uses it for 30 min, logs issues
+- Fix top 3 issues
+- Record a short demo video for submission/presentation
+- Update README with: how to install, how to run, gesture cheat sheet, known limitations
+- Tag release `v1.0-recognition`
+
+---
+
+## Project Structure (Lean)
 
 ```
 iPaint/
-├── main.py                 # Entry point
-├── config.py              # Configuration (thresholds, sizes, etc.)
-├── requirements.txt       # Dependencies
-│
-├── preprocessing/
-│   ├── __init__.py
-│   ├── capture.py        # 1A
-│   ├── standardize.py    # 1B
-│   ├── color_convert.py  # 1C
-│   ├── roi_processing.py # 1D
-│   └── pipeline.py       # Integration
-│
-├── segmentation/
-│   ├── __init__.py
-│   ├── skin_detection.py      # 2A
-│   ├── mask_refinement.py     # 2B
-│   ├── morphology.py          # 2C
-│   ├── robustness.py          # 2D
-│   └── pipeline.py            # Integration
-│
-├── features/
-│   ├── __init__.py
-│   ├── contours.py            # 3A
-│   ├── shape_analysis.py      # 3B
-│   ├── convex_hull.py         # 3C
-│   ├── defects_fingers.py     # 3D
-│   └── pipeline.py            # Integration
-│
-├── classification/
-│   ├── __init__.py
-│   ├── feature_dict.py        # 4A
-│   ├── classifier.py          # 4B
-│   ├── visualizer.py          # 4C
-│   ├── smoothing.py           # 4D
-│   └── pipeline.py            # Integration
-│
-├── painting/
-│   ├── __init__.py
-│   ├── canvas.py
-│   ├── brush.py
-│   └── ui.py
-│
-└── tests/
-    ├── test_preprocessing.py
-    ├── test_segmentation.py
-    ├── test_features.py
-    └── test_classification.py
+├── main.py
+├── config.py
+├── requirements.txt
+├── capture.py           # P1
+├── hand_detector.py     # P2
+├── features.py          # P3
+├── classifier.py        # P1 (Day 5)
+├── smoothing.py         # P3 (Day 5)
+├── visualizer.py        # P4
+└── tts.py               # optional, Day 6
+```
+
+Flat structure is fine for a 1-week project. Refactor into folders when adding painting in Week 2+.
+
+---
+
+## Risks to Watch
+1. **MediaPipe install issues on M1/M2 Macs** — test on Day 1, not Day 3
+2. **Defining "OK" gesture** — distance threshold needs tuning per person; make it configurable
+3. **Frame rate dips** — if under 20 FPS, downsize the input frame to 480x360 before MediaPipe
+4. **Person dependency chains** — P1's classifier depends on P3's features. Agree on the feature dict format on Day 2 morning so nobody waits.
+
+---
+
+## requirements.txt (starter)
+
+```
+opencv-python
+numpy
+mediapipe
+pyttsx3   # optional, for speech
 ```
 
 ---
 
-## 🚀 Development Best Practices
-
-### Code Standards:
-- ✅ Use functions, not scripts
-- ✅ Document parameters and return values
-- ✅ Add type hints
-- ✅ Use constants from `config.py`
-
-### Testing:
-- ✅ Each module should be testable independently
-- ✅ Use sample images/frames for testing
-- ✅ Log intermediate results for debugging
-
-### Git Workflow:
-- Create branches: `feature/1A-capture`, `feature/2B-refinement`, etc.
-- Merge to main when phase complete
-- Tag releases: `v1.0-preprocessing`, `v2.0-segmentation`, etc.
+## TL;DR
+- **Pick MediaPipe** — no time to fight HSV thresholds in week 1
+- **Day 4 is integration day** — do not skip it
+- **7 gestures** is the sweet spot — enough to demo, few enough to debug
+- **Smoothing > raw classification** — flickering labels look broken even when accuracy is high
+- **Save painting for Week 2** — clean separation makes both weeks easier
 
 ---
 
-## ⏱️ Timeline Estimate
-
-| Phase | Duration | Status |
-|-------|----------|--------|
-| Setup | 1 day | ⏳ |
-| Preprocessing | 2-3 days | ⏳ |
-| Segmentation | 3-4 days | ⏳ |
-| Feature Extraction | 2-3 days | ⏳ |
-| Classification | 3-4 days | ⏳ |
-| Painting Feature | 2-3 days | ⏳ |
-| **Total** | **13-18 days** | - |
-
----
-
-## 🎓 Learning Outcomes
-
-Each person will master:
-- 📷 Full computer vision pipeline
-- 🤝 Real-time video processing
-- 🧮 Image segmentation techniques
-- 🔍 Feature extraction methods
-- 🤖 Classification & gesture recognition
-- 🎨 Interactive UI/UX
-
----
-
-## 📝 Notes
-
-- **Parallel Work**: All subtasks within a phase can be done in parallel
-- **Integration Points**: At the end of each phase, integrate all 4 modules
-- **Testing**: Test with different lighting, hand sizes, backgrounds
-- **Performance**: Aim for 30+ FPS on standard hardware
-- **Optional Enhancements**: ML models, hand tracking, multi-hand support
-
----
-
-**Good luck! 🚀**
+## Daily Standup Template
+Each person reports:
+1. What I completed yesterday
+2. What I'm working on today
+3. Blockers / issues
